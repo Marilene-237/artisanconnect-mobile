@@ -24,7 +24,13 @@ export default function LoginScreen({ navigation }) {
     try {
       await login(email.trim().toLowerCase(), password)
     } catch (err) {
-      const msg = err.response?.data?.detail || 'Email ou mot de passe incorrect'
+      let msg = 'Email ou mot de passe incorrect'
+      const detail = err.response?.data?.detail
+      if (typeof detail === 'string'){
+        msg = detail
+      }else if (Array.isArray(detail)){
+        msg = detail.map(e=> e.msg).join('\n')
+      }
       Alert.alert('Connexion échouée', msg)
     } finally {
       setLoading(false)
