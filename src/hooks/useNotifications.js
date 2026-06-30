@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as Notifications from 'expo-notifications'
 import * as Device from 'expo-device'
-import Constants from 'expo-constants'
 import { Platform } from 'react-native'
-import api from '../api/axios'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -18,14 +16,13 @@ export function useNotifications(navigation) {
   const responseListener = useRef()
 
   useEffect(() => {
-    registerForPushNotifications()
+    // Push token désactivé temporairement (nécessite config Firebase)
+    // registerForPushNotifications()
 
-    // Notification reçue en foreground
     notifListener.current = Notifications.addNotificationReceivedListener(notif => {
       console.log('Notification reçue:', notif)
     })
 
-    // Utilisateur clique sur une notification
     responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data
       if (data?.screen && navigation) {
@@ -40,35 +37,27 @@ export function useNotifications(navigation) {
   }, [])
 }
 
+// Fonction conservée pour réactivation future une fois Firebase configuré
 async function registerForPushNotifications() {
   if (!Device.isDevice) return
-
-  const { status: existing } = await Notifications.getPermissionsAsync()
-  let finalStatus = existing
-
-  if (existing !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync()
-    finalStatus = status
-  }
-
-  if (finalStatus !== 'granted') return
-
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'ArtisanConnect',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#D4AF37',
-    })
-  }
-
   try {
-    const token = await Notifications.getExpoPushTokenAsync({
-      projectId: Constants.expoConfig?.extra?.eas?.projectId,
-    })
-    // Envoyer le token au backend
-    await api.post('/auth/push-token', { token: token.data })
+    const { status: existing } = await Notifications.getPermissionsAsync()
+    let finalStatus = existing
+    if (existing !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync()
+      finalStatus = status
+    }
+    if (finalStatus !== 'granted') return
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'ArtisanConnect',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#D4AF37',
+      })
+    }
   } catch (e) {
-    console.warn('Erreur enregistrement push token:', e)
+    console.warn('Erreur notifications:', e)
   }
 }
